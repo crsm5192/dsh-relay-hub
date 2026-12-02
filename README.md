@@ -53,17 +53,37 @@ disable or cooldown outranks the balance number — an account that cannot be us
 
 ## Install
 
+Install straight from the repository URL — in the plugin manager UI, or through the tool:
+
+```
+https://github.com/crsm5192/dsh-relay-hub
+```
+
+A local checkout works the same way:
+
 ```bash
 dsh plugin install link:C:\path\to\dsh-relay-hub
 ```
 
-Or install from a published tarball/repository through the plugin manager UI. The bundle
-patches itself into the profile via `cordis.patch.yml`; no build step and no runtime
-dependencies.
+Either form ends up as one bundle row in the profile. Use one or the other, not both: a
+repository install and a `link:` install of the same package are different dependencies
+and will fight over the same name.
+
+The bundle patches itself into the profile via `cordis.patch.yml`; no build step, no
+runtime dependencies, no install scripts to approve.
+
+### Updating
+
+A repository install pins the commit that was current when you installed it. To pick up a
+newer one, uninstall the bundle and install it again from the same URL — the plugin manager
+does not offer an in-place update for an unpinned Git spec.
 
 After installing, open **Settings → Relay Hub** and fill in each gateway's address and API
 key. Saving a key restarts the plugin so the new configuration takes effect; the panel
 comes back on its own.
+
+Uninstalling removes the code but not the stored API keys nor the configuration left in the
+profile; clear them in the settings page first if you want them gone.
 
 ## Configuration
 
