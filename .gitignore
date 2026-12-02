@@ -1,0 +1,27 @@
+# Dependencies
+node_modules/
+pnpm-lock.yaml
+package-lock.json
+yarn.lock
+
+# Local DSH installs and profile backups
+.dsh/
+*.bak
+*.bak-*
+cordis.patch.yml.bak*
+
+# Logs and caches
+*.log
+.cache/
+tmp/
+temp/
+
+# Editor and OS noise
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Scratch output from running the tests
+_probe-out.json

@@ -1,0 +1,140 @@
+# Relay Hub
+
+A [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) plugin that puts every
+account of your relay (reverse-proxy) gateways in one place: a sidebar panel, a clickable
+strip under the composer, and a settings page.
+
+Written against three gateways and tested against them:
+
+- [trae2api-hub](https://github.com/shuishuipingan/trae2api-hub)
+- [qoder2api-hub](https://github.com/shuishuipingan/qoder2api-hub)
+- [workbuddy2api-panel](https://github.com/linguo2625469/workbuddy2api-panel)
+
+Anything that exposes a public probe endpoint plus an authenticated account/credits
+endpoint fits the same pattern — the three built-in kinds are just the shapes those
+gateways happen to use.
+
+## What you get
+
+| Surface | Where | What it shows |
+|---|---|---|
+| **Panel** | Sidebar icon → main column | Every account of every enabled gateway: name, realm, remaining credits, used/total, and the account's state. |
+| **Strip** | Right-aligned pill under the composer | Total credits and account count, folding every gateway together. One dot reports the *worst* state across gateways, so a single dead pool is never hidden by a healthy one. Click it to open the [account popover](#account-popover). |
+| **Settings page** | Settings → Relay Hub | Each gateway's address and API key, an enable switch, the refresh interval, the interface language, whether the strip appears, and which accounts to hide. |
+
+### Account popover
+
+Clicking the strip opens a popover listing every account of every pool, grouped by gateway.
+Pool headers are rendered as filled bands with a small-caps label, so a gateway name can
+never be mistaken for one more account row. The footer gives the combined total plus how
+many accounts have no recorded balance yet.
+
+The popover portals to `document.body` — the docked composer clips its children, so an
+inline popover would be cut off.
+
+### States
+
+Per gateway:
+
+| Status | Meaning |
+|---|---|
+| `ok` | Probed and read successfully. |
+| `empty` | Reachable, but the gateway reports no accounts. |
+| `unauthorized` | Reachable, but no API key is stored, or the gateway rejected it. |
+| `not-running` | No HTTP answer at all — wrong address, nothing listening, or a timeout. |
+| `not-our-service` | Something answered on that port, but it is a different service. |
+| `disabled` | Turned off in Settings. |
+| `error` | Answered, but with an unexpected status or body. |
+
+Per account: `ok`, `low` (at or below the low-credit threshold), `exhausted` (zero),
+`cooling`, `disabled`, `unknown` (the gateway recorded no balance). A gateway-reported
+disable or cooldown outranks the balance number — an account that cannot be used is not
+"fine because it still has credits".
+
+## Install
+
+```bash
+dsh plugin install link:C:\path\to\dsh-relay-hub
+```
+
+Or install from a published tarball/repository through the plugin manager UI. The bundle
+patches itself into the profile via `cordis.patch.yml`; no build step and no runtime
+dependencies.
+
+After installing, open **Settings → Relay Hub** and fill in each gateway's address and API
+key. Saving a key restarts the plugin so the new configuration takes effect; the panel
+comes back on its own.
+
+## Configuration
+
+| Field | Default | Notes |
+|---|---|---|
+| `sources[].baseUrl` | `http://127.0.0.1:7863` / `:8790` / `:8791` | Any HTTP(S) base URL. Trailing slashes are trimmed. |
+| `sources[].enabled` | `true` | A disabled gateway is skipped entirely — no probe, no request. |
+| `sources[].label` | gateway name | Shown in the panel, the strip tooltip and the popover. |
+| `hiddenAccounts` | `[]` | `"<sourceId>:<accountId>"` pairs hidden from the panel, the strip total and the popover. |
+| `showInComposerDock` | `true` | Set `false` to remove the strip but keep the panel. |
+| `refreshSeconds` | `60` | Clamped to 15–600. Polling stops while the tab is hidden. |
+| `lowCreditThreshold` | `10` | At or below this, an account is shown as `low`. |
+| `language` | `auto` | `auto` follows the GUI locale; `zh` / `en` pin it. |
+
+API keys are **not** configuration. They live in the DSH credential store under
+`relay-hub/<source id>`, are written through `ctx.credentials.modifyRecord`, and are never
+returned to the browser — the settings page only learns whether a key is stored.
+
+## Gateways it talks to
+
+| Kind | Probe (no key) | Accounts (key) |
+|---|---|---|
+| `workbuddy` | `GET /healthz` → `service: "workbuddy2api"` | `GET /status` |
+| `qoder` | `GET /health` → `service: "qoder-proxy"` | `GET /credits/summary` |
+| `trae` | `GET /health` → `service: "trae2api-hub"` | `GET /credits/summary` |
+
+The probe response's `service` field is checked, so a different service squatting on the
+same port is reported as `not-our-service` instead of being read as a healthy gateway.
+
+Relay Hub only reads. It never touches `/accounts/credits`, `/panel/api/*` or any endpoint
+that would spend or refresh a gateway's own upstream quota.
+
+## Development
+
+No dependencies, no build step. Both halves are plain ES modules.
+
+```bash
+node --check index.js
+node --check client.js
+node _smoke.mjs          # Host half: 39 checks, fully offline (fetch is stubbed)
+node _client_smoke.mjs   # Client half: renders every surface against a React shim
+```
+
+`_smoke.mjs` stubs `globalThis.fetch` with canned gateway payloads, so it needs no network
+and no running gateway. `_client_smoke.mjs` builds a minimal React shim, loads the bundle
+fresh per scenario, and asserts on the rendered tree — including that no literal colour
+appears anywhere, since every surface must use the DSH theme tokens.
+
+### Layout
+
+```
+index.js             Host half: routes, probes, parsing, credential reads, config writes
+client.js            Client half: panel, strip, popover, settings page, i18n
+cordis.patch.yml     The bundle patch that inserts the plugin
+locale/{en,zh}.json  Display metadata (title / description / detail page)
+docs/DETAIL.md       The longer description shown in the plugin list
+_smoke.mjs           Host-side offline test
+_client_smoke.mjs    Client-side render test
+```
+
+## Notes
+
+- The Host process polls. Browsers only read the snapshot the Host already has, so several
+  open tabs share one set of upstream requests.
+- Balances are what the gateway last recorded. Nothing here refreshes a gateway's own
+  upstream quota.
+- The plugin registers four slots: `main` + `sidebar.panellist` (the panel and its icon),
+  `conversation.composer.dock` (the strip) and `settings.section` (the settings page).
+- API routes live under `/api/relay-hub` and require the `x-relay-hub: 1` request header,
+  which doubles as a CSRF guard — a cross-site form or a bare navigation cannot send it.
+
+## Licence
+
+MIT

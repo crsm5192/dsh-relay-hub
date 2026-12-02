@@ -1,0 +1,60 @@
+{
+  "name": "@local/dsh-relay-hub",
+  "version": "0.1.0",
+  "private": false,
+  "type": "module",
+  "description": "Aggregate accounts and credits from several relay (reverse-proxy) gateways in one DSH panel.",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/en.json": "./locale/en.json",
+    "./locale/zh.json": "./locale/zh.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/en.json",
+    "locale/zh.json",
+    "docs/DETAIL.md",
+    "icon.svg",
+    "README.md",
+    "LICENSE"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-conversation"
+      ]
+    }
+  },
+  "license": "MIT",
+  "author": "crsm5192",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/crsm5192/dsh-relay-hub.git"
+  },
+  "homepage": "https://github.com/crsm5192/dsh-relay-hub#readme",
+  "bugs": {
+    "url": "https://github.com/crsm5192/dsh-relay-hub/issues"
+  },
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "relay",
+    "credits",
+    "panel"
+  ],
+  "scripts": {
+    "smoke": "node _smoke.mjs",
+    "smoke:client": "node _client_smoke.mjs",
+    "test": "node _smoke.mjs && node _client_smoke.mjs"
+  }
+}

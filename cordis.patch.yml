@@ -1,0 +1,4 @@
+- insert:
+    - id: relay-hub
+      name: '@local/dsh-relay-hub'
+      config: {}
