@@ -146,7 +146,7 @@ No dependencies, no build step. Both halves are plain ES modules.
 ```bash
 node --check index.js
 node --check client.js
-node _smoke.mjs          # Host half: 47 checks, fully offline (fetch is stubbed)
+node _smoke.mjs          # Host half: 48 checks, fully offline (fetch is stubbed)
 node _client_smoke.mjs   # Client half: renders every surface against a React shim
 ```
 
