@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "反代账号总览",
-    "description": "在一个面板里集中显示多个反代网关的账号与剩余积分；composer 下方常驻状态条可点击弹出各号池的账号明细，设置页可配置地址、API Key 与界面语言。",
+    "description": "在一个面板里集中显示多个反代网关的账号与剩余积分，并同时显示 DeepSeek 官方账户余额（按币种分列）；composer 下方常驻状态条可点击弹出各号池的账号明细，设置页可配置地址、API Key 与界面语言。",
     "detail": "docs/DETAIL.md"
   }
 }

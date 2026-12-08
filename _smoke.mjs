@@ -13,6 +13,28 @@ import { apply, inject, name } from './index.js'
 // ── canned gateway responses ────────────────────────────────────────────────
 // Each gateway is described once here; the fetch stub answers from it.
 const GATEWAYS = {
+  'https://api.deepseek.com': {
+    // The official API has no liveness route; the balance call is the probe.
+    probe: null,
+    path: '/user/balance',
+    payload: {
+      is_available: true,
+      balance_infos: [
+        {
+          currency: 'CNY',
+          total_balance: '110.00',
+          granted_balance: '10.00',
+          topped_up_balance: '100.00',
+        },
+        {
+          currency: 'USD',
+          total_balance: '3.50',
+          granted_balance: '0.00',
+          topped_up_balance: '3.50',
+        },
+      ],
+    },
+  },
   'http://127.0.0.1:7863': {
     probe: { service: 'workbuddy2api', healthy: 2, total: 3 },
     path: '/status',
@@ -76,6 +98,11 @@ globalThis.fetch = async (url, options) => {
   // The probe endpoints are public; everything else needs a key.
   if (target.pathname === '/healthz' || target.pathname === '/health') {
     return respond(200, gateway.probe)
+  }
+  // The real official API answers 404 under /v1, so the stub must too: this is
+  // what proves joinUrl strips the OpenAI-compatible suffix.
+  if (target.pathname.startsWith('/v1/')) {
+    return respond(404, { error: { message: 'not found', type: 'invalid_request_error' } })
   }
   if (authorization === '') {
     return respond(401, { error: { message: 'invalid api key', type: 'invalid_request_error', code: 401 } })
@@ -202,16 +229,16 @@ check('rejects a foreign origin', foreign.status === 403, `status=${foreign.stat
 // ── config read before any key is stored ────────────────────────────────────
 const config = await call('/api/relay-hub/config')
 check('config read ok', config.status === 200 && config.json.ok === true)
-check('three shipped sources', config.json.sources.length === 3,
+check('four shipped sources', config.json.sources.length === 4,
   config.json.sources.map(s => `${s.id}=${s.baseUrl}`).join(' '))
 check('no key configured initially', config.json.sources.every(s => s.keyConfigured === false))
-check('defaults exposed', Array.isArray(config.json.defaults) && config.json.defaults.length === 3)
+check('defaults exposed', Array.isArray(config.json.defaults) && config.json.defaults.length === 4)
 check('language defaults to auto', config.json.config.language === 'auto')
 
 // ── overview without keys: probes pass, credits cannot be read ──────────────
 const overview = await call('/api/relay-hub/overview')
 check('overview ok', overview.status === 200 && overview.json.ok === true)
-check('overview has three sources', overview.json.sources.length === 3)
+check('overview has four sources', overview.json.sources.length === 4)
 for (const source of overview.json.sources) {
   console.log(`      ${source.id.padEnd(10)} status=${source.status} accounts=${source.accounts.length}` +
     (source.error === null ? '' : ` error=${source.error}`))
@@ -223,12 +250,17 @@ check('qoder reachable then unauthorized (probe passed)',
   byId.qoder.status === 'unauthorized', byId.qoder.status)
 check('trae reachable then unauthorized (probe passed)',
   byId.trae.status === 'unauthorized', byId.trae.status)
+// DeepSeek has no liveness route, so no key means "unauthorized" without a probe.
+check('deepseek reports a missing key without probing',
+  byId.deepseek.status === 'unauthorized' && byId.deepseek.error === 'no API key configured',
+  `${byId.deepseek.status} / ${byId.deepseek.error}`)
 
 // ── save a key through the config write, then re-read ───────────────────────
 const write = await call('/api/relay-hub/config', {
   method: 'POST',
   body: {
     sources: [
+      { id: 'deepseek', baseUrl: 'https://api.deepseek.com/v1', enabled: true, key: 'probe-deepseek-key' },
       { id: 'workbuddy', baseUrl: 'http://127.0.0.1:7863', enabled: true, key: 'probe-not-a-real-key' },
       { id: 'qoder', baseUrl: 'http://127.0.0.1:8790', enabled: true, key: 'probe-qoder-key' },
       { id: 'trae', baseUrl: 'http://127.0.0.1:8791', enabled: true, key: 'probe-trae-key' },
@@ -256,6 +288,36 @@ check('config reports the stored language', after.json.config.language === 'zh')
 // ── overview with a stored key: real parsing of both payload shapes ─────────
 const loaded = await call('/api/relay-hub/overview?refresh=1')
 const loadedById = Object.fromEntries(loaded.json.sources.map(s => [s.id, s]))
+
+// ── DeepSeek official balance ───────────────────────────────────────────────
+check('deepseek balance parsed', loadedById.deepseek.status === 'ok' && loadedById.deepseek.accounts.length === 2,
+  `status=${loadedById.deepseek.status} accounts=${loadedById.deepseek.accounts.length}`)
+check('deepseek keeps one row per currency',
+  loadedById.deepseek.accounts.map(a => a.realm).join(',') === 'CNY,USD',
+  loadedById.deepseek.accounts.map(a => a.name).join(' | '))
+check('deepseek parses decimal strings into numbers',
+  loadedById.deepseek.accounts[0].remain === 110 && loadedById.deepseek.accounts[1].remain === 3.5,
+  loadedById.deepseek.accounts.map(a => a.remain).join(' / '))
+// Money is not a credit count: CNY and USD stay in their own buckets, and
+// `remain` stays null rather than adding 110 CNY to 3.5 USD.
+check('deepseek keeps each currency in its own bucket',
+  loadedById.deepseek.totals.remain === null
+    && JSON.stringify(loadedById.deepseek.totals.money) === JSON.stringify([
+      { currency: 'CNY', remain: 110 },
+      { currency: 'USD', remain: 3.5 },
+    ])
+    && loadedById.deepseek.totals.known === 2,
+  JSON.stringify(loadedById.deepseek.totals))
+check('deepseek splits granted from topped-up in the note',
+  loadedById.deepseek.accounts[0].note === 'granted 10 · topped-up 100',
+  String(loadedById.deepseek.accounts[0].note))
+check('deepseek has no used/size figure',
+  loadedById.deepseek.accounts[0].used === null && loadedById.deepseek.accounts[0].size === null)
+// The saved address carries the OpenAI-compatible /v1 suffix; the balance route
+// lives at the root, so this only passes if joinUrl strips it.
+check('deepseek strips a trailing /v1 from the base URL',
+  loadedById.deepseek.status === 'ok' && loadedById.deepseek.baseUrl === 'https://api.deepseek.com/v1',
+  `${loadedById.deepseek.status} @ ${loadedById.deepseek.baseUrl}`)
 
 check('workbuddy accounts parsed', loadedById.workbuddy.status === 'ok' && loadedById.workbuddy.accounts.length === 3,
   `status=${loadedById.workbuddy.status} accounts=${loadedById.workbuddy.accounts.length}`)

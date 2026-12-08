@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": false,
   "type": "module",
-  "description": "Aggregate accounts and credits from several relay (reverse-proxy) gateways in one DSH panel.",
+  "description": "Aggregate accounts and credits from several relay (reverse-proxy) gateways, plus the DeepSeek official account balance, in one DSH panel.",
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",
@@ -50,6 +50,7 @@
     "deepseek-harness",
     "relay",
     "credits",
+    "balance",
     "panel"
   ],
   "scripts": {

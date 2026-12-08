@@ -224,12 +224,28 @@ const src = (id, label, status, accounts = [], over = {}) => ({
   id, kind: id, label, baseUrl: 'http://10.0.0.1:9000', status,
   error: status === 'ok' ? null : `${status} reason`,
   accounts,
-  totals: {
-    remain: accounts.some(a => a.remain !== null) ? accounts.reduce((s, a) => s + (a.remain ?? 0), 0) : null,
-    known: accounts.filter(a => a.remain !== null).length,
-    unknown: accounts.filter(a => a.remain === null).length,
-    accounts: accounts.length,
-  },
+  totals: (() => {
+    const money = new Map()
+    let credits = 0
+    let hasCredits = false
+    for (const a of accounts) {
+      if (a.remain === null || a.remain === undefined) continue
+      if (a.unit === 'money') {
+        const c = a.currency ?? 'CNY'
+        money.set(c, (money.get(c) ?? 0) + a.remain)
+      } else {
+        credits += a.remain
+        hasCredits = true
+      }
+    }
+    return {
+      remain: hasCredits ? Math.round(credits * 10) / 10 : null,
+      money: [...money].map(([currency, remain]) => ({ currency, remain })),
+      known: accounts.filter(a => a.remain !== null && a.remain !== undefined).length,
+      unknown: accounts.filter(a => a.remain === null || a.remain === undefined).length,
+      accounts: accounts.length,
+    }
+  })(),
   ...over,
 })
 
@@ -382,6 +398,33 @@ await scenario('panel/populated', POPULATED, async ({ byName, settle }) => {
   check('panel sums known credits', text.includes('882.4'), text.match(/[\d.]+ credits/)?.[0])
   check('panel flags the unknown account', text.includes('1 unknown'), 'unknown marker')
   check('panel shows per-source status', text.includes('not-running') && text.includes('empty'), 'statuses')
+})
+
+// ── DeepSeek official balance ────────────────────────────────────────────────
+// One currency row each; `realm` carries the currency code, which is neither
+// `cn` nor `global`, so the row must print it verbatim instead of a realm badge.
+const DEEPSEEK = snapshot([
+  src('deepseek', 'DeepSeek', 'ok', [
+    account({ id: 'balance-CNY-0', name: 'DeepSeek CNY', realm: 'CNY', remain: 110, used: null, size: null, note: 'granted 10 · topped-up 100', unit: 'money', currency: 'CNY' }),
+    account({ id: 'balance-USD-1', name: 'DeepSeek USD', realm: 'USD', remain: 3.5, used: null, size: null, note: 'topped-up 3.5', unit: 'money', currency: 'USD' }),
+  ]),
+])
+
+await scenario('panel/deepseek', DEEPSEEK, async ({ byName, settle }) => {
+  const tree = await settle(byName.main.Component, {})
+  auditTree('panel/deepseek', tree)
+  const text = textOf(tree)
+  check('deepseek shows one row per currency',
+    text.includes('DeepSeek CNY') && text.includes('DeepSeek USD'), text.slice(0, 110))
+  check('deepseek prints each amount with its currency mark',
+    text.includes('¥110') && text.includes('.5'), text.slice(0, 110))
+  // Money never folds into the credit total: 113.5 would be a meaningless number.
+  check('deepseek keeps currencies apart in the summary',
+    !text.includes('113.5') && text.includes('¥110') && text.includes('.5'), text.slice(0, 160))
+  check('deepseek shows the granted/topped-up split', text.includes('granted 10'), text.slice(0, 140))
+  // No used/size pair means the usage column must degrade to a dash, not "0 / 0".
+  check('deepseek degrades the usage column instead of inventing zeros',
+    text.includes('—') && !text.includes('0 / 0'), text.slice(0, 140))
 })
 
 // ── unauthorized panel ───────────────────────────────────────────────────────

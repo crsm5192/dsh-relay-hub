@@ -9,6 +9,7 @@
  *   3. Serve the read/config routes the Client calls.
  *
  * The gateways are only ever asked for endpoints that answer from local records:
+ *   - DeepSeek   GET /user/balance     (official API, one row per currency)
  *   - WorkBuddy  GET /status           (per-account credits, cooling, breaker)
  *   - Qoder      GET /credits/summary  (registered credits, no upstream call)
  *   - Trae       GET /credits/summary  (registered credits, no upstream call)
@@ -29,6 +30,13 @@ const CREDENTIAL_SCOPE = 'relay-hub'
 
 /** Shipped source defaults; a profile can override any field per source id. */
 const DEFAULT_SOURCES = [
+  {
+    id: 'deepseek',
+    kind: 'deepseek',
+    label: 'DeepSeek',
+    baseUrl: 'https://api.deepseek.com',
+    enabled: true,
+  },
   {
     id: 'workbuddy',
     kind: 'workbuddy',
@@ -164,6 +172,46 @@ function normalizeRealm(realm) {
 }
 
 /**
+ * Map a DeepSeek official `/user/balance` payload onto the shared account shape.
+ *
+ * The official API reports one row per currency, not per account: a user with both
+ * a CNY and a USD balance gets two `balance_infos` entries. Each becomes its own
+ * row here so the panel never silently drops the smaller currency.
+ * All amounts arrive as decimal *strings* (`"110.00"`), so they must be parsed.
+ */
+function accountsFromDeepseekBalance(payload, threshold) {
+  const infos = Array.isArray(payload?.balance_infos) ? payload.balance_infos : []
+  const available = payload?.is_available !== false
+  return infos.map((info, index) => {
+    const row = isRecord(info) ? info : {}
+    const currency = asString(row.currency, 'CNY')
+    const remain = optionalNumber(row.total_balance)
+    const granted = optionalNumber(row.granted_balance)
+    const toppedUp = optionalNumber(row.topped_up_balance)
+    // `is_available: false` is authoritative even when a stale total is still
+    // reported: the platform will reject calls, so the row must not read "ok".
+    const state = available ? creditState(remain, threshold) : 'exhausted'
+    const parts = []
+    if (granted !== null && granted > 0) parts.push(`granted ${granted}`)
+    if (toppedUp !== null && toppedUp > 0) parts.push(`topped-up ${toppedUp}`)
+    return {
+      id: `balance-${currency}-${index}`,
+      name: `DeepSeek ${currency}`,
+      realm: currency,
+      remain,
+      used: null,
+      size: null,
+      state,
+      note: available ? (parts.length === 0 ? null : parts.join(' · ')) : 'balance insufficient for API calls',
+      // Money is not a credit count: the panel must never add CNY to a credit
+      // total, so the row carries its unit and currency explicitly.
+      unit: 'money',
+      currency,
+    }
+  })
+}
+
+/**
  * Map a Trae or Qoder `credits/summary` payload onto the shared account shape.
  * Both gateways answer from locally recorded values and never call upstream here.
  */
@@ -221,25 +269,71 @@ function accountsFromWorkbuddyStatus(payload, threshold) {
   })
 }
 
-/** Sum the credits we actually know, and count the accounts whose balance is unknown. */
+/**
+ * Sum what we actually know.
+ *
+ * Credit accounts and money accounts are counted separately: a gateway's credits
+ * are an abstract count, DeepSeek's balance is money in a specific currency, and
+ * adding 110 CNY to 15743 credits would produce a number that means nothing.
+ * `remain` therefore only ever sums credit rows; money lands in `money`.
+ */
 function totalsOf(accounts) {
   let remain = 0
   let known = 0
   let unknown = 0
+  const money = new Map()
   for (const account of accounts) {
     if (account.remain === null) {
       unknown += 1
       continue
     }
+    if (account.unit === 'money') {
+      const currency = asString(account.currency, 'CNY')
+      money.set(currency, (money.get(currency) ?? 0) + account.remain)
+      known += 1
+      continue
+    }
     remain += account.remain
     known += 1
   }
-  return { remain: known === 0 ? null : Math.round(remain * 100) / 100, known, unknown, accounts: accounts.length }
+  return {
+    remain: remain === 0 && money.size > 0 ? null : Math.round(remain * 100) / 100,
+    known,
+    unknown,
+    accounts: accounts.length,
+    money: [...money].map(([currency, value]) => ({ currency, remain: Math.round(value * 100) / 100 })),
+  }
 }
 
 /** Read a config field the Client sent, keeping the current value when it is absent. */
 function pick(current, next, key, normalizer) {
   return key in next ? normalizer(next[key], current[key]) : current[key]
+}
+
+/** The read route per source kind. DeepSeek's balance lives at the API root. */
+function readPathOf(source) {
+  if (source.kind === 'workbuddy') return '/status'
+  if (source.kind === 'deepseek') return '/user/balance'
+  return '/credits/summary'
+}
+
+/**
+ * Join a base URL and a path.
+ *
+ * The official DeepSeek base URL is commonly written with the OpenAI-compatible
+ * `/v1` suffix, but `/user/balance` sits at the API root — calling
+ * `/v1/user/balance` returns 404. Strip one trailing `/v1` for that source only.
+ */
+function joinUrl(source, path) {
+  const base = source.kind === 'deepseek' ? source.baseUrl.replace(/\/v1$/, '') : source.baseUrl
+  return `${base}${path}`
+}
+
+/** Parse one source's payload into the shared account rows. */
+function accountsOf(source, payload, threshold) {
+  if (source.kind === 'workbuddy') return accountsFromWorkbuddyStatus(payload, threshold)
+  if (source.kind === 'deepseek') return accountsFromDeepseekBalance(payload, threshold)
+  return accountsFromCreditsSummary(payload, threshold)
 }
 
 class RelayHub {
@@ -317,6 +411,10 @@ class RelayHub {
 
   /** Probe the gateway's unauthenticated liveness route before asking for credits. */
   async probe(source) {
+    // The official DeepSeek API has no public liveness route worth calling: every
+    // endpoint needs the key, and /user/balance itself is the cheapest read there
+    // is. So there is nothing to probe — the balance call is the test.
+    if (source.kind === 'deepseek') return { ok: true }
     const path = source.kind === 'workbuddy' ? '/healthz' : '/health'
     const result = await this.get(`${source.baseUrl}${path}`, '')
     if (!result.ok) return result
@@ -382,8 +480,8 @@ class RelayHub {
       return { ...base, status: 'unauthorized', error: 'no API key configured', accounts: [], totals: totalsOf([]) }
     }
 
-    const path = source.kind === 'workbuddy' ? '/status' : '/credits/summary'
-    const result = await this.get(`${source.baseUrl}${path}`, key)
+    const path = readPathOf(source)
+    const result = await this.get(joinUrl(source, path), key)
     if (!result.ok) {
       return { ...base, status: result.failure, error: result.message ?? null, accounts: [], totals: totalsOf([]) }
     }
@@ -394,9 +492,7 @@ class RelayHub {
       return { ...base, status: 'error', error: `HTTP ${result.status}`, accounts: [], totals: totalsOf([]) }
     }
 
-    const accounts = source.kind === 'workbuddy'
-      ? accountsFromWorkbuddyStatus(result.json, threshold)
-      : accountsFromCreditsSummary(result.json, threshold)
+    const accounts = accountsOf(source, result.json, threshold)
 
     return {
       ...base,
@@ -697,8 +793,8 @@ export function apply(ctx, rawConfig) {
       return
     }
 
-    const path = source.kind === 'workbuddy' ? '/status' : '/credits/summary'
-    const result = await hub.get(`${source.baseUrl}${path}`, key)
+    const path = readPathOf(source)
+    const result = await hub.get(joinUrl(source, path), key)
     if (!result.ok) {
       sendJson(response, 200, { ok: false, reason: result.failure, detail: result.message ?? null })
       return
@@ -707,9 +803,7 @@ export function apply(ctx, rawConfig) {
       sendJson(response, 200, { ok: false, reason: 'key rejected', detail: `HTTP ${result.status}` })
       return
     }
-    const accounts = source.kind === 'workbuddy'
-      ? accountsFromWorkbuddyStatus(result.json, cfg.lowCreditThreshold)
-      : accountsFromCreditsSummary(result.json, cfg.lowCreditThreshold)
+    const accounts = accountsOf(source, result.json, cfg.lowCreditThreshold)
     sendJson(response, 200, {
       ok: result.status === 200,
       reason: result.status === 200 ? null : `HTTP ${result.status}`,

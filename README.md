@@ -10,16 +10,20 @@ Written against three gateways and tested against them:
 - [qoder2api-hub](https://github.com/shuishuipingan/qoder2api-hub)
 - [workbuddy2api-panel](https://github.com/linguo2625469/workbuddy2api-panel)
 
+It also shows the **DeepSeek official account balance**, read straight from
+`GET https://api.deepseek.com/user/balance`, so the credit pools of your relays and the
+real money on your own account sit on one page.
+
 Anything that exposes a public probe endpoint plus an authenticated account/credits
-endpoint fits the same pattern — the three built-in kinds are just the shapes those
-gateways happen to use.
+endpoint fits the same pattern — the built-in kinds are just the shapes those gateways
+and the official API happen to use.
 
 ## What you get
 
 | Surface | Where | What it shows |
 |---|---|---|
 | **Panel** | Sidebar icon → main column | Every account of every enabled gateway: name, realm, remaining credits, used/total, and the account's state. |
-| **Strip** | Right-aligned pill under the composer | Total credits and account count, folding every gateway together. One dot reports the *worst* state across gateways, so a single dead pool is never hidden by a healthy one. Click it to open the [account popover](#account-popover). |
+| **Strip** | Right-aligned pill under the composer | Total credits, total money per currency, and account count. One dot reports the *worst* state across gateways, so a single dead pool is never hidden by a healthy one. Click it to open the [account popover](#account-popover). |
 | **Settings page** | Settings → Relay Hub | Each gateway's address and API key, an enable switch, the refresh interval, the interface language, whether the strip appears, and which accounts to hide. |
 
 ### Account popover
@@ -89,7 +93,7 @@ profile; clear them in the settings page first if you want them gone.
 
 | Field | Default | Notes |
 |---|---|---|
-| `sources[].baseUrl` | `http://127.0.0.1:7863` / `:8790` / `:8791` | Any HTTP(S) base URL. Trailing slashes are trimmed. |
+| `sources[].baseUrl` | `http://127.0.0.1:7863` / `:8790` / `:8791` / `https://api.deepseek.com` | Any HTTP(S) base URL. Trailing slashes are trimmed. |
 | `sources[].enabled` | `true` | A disabled gateway is skipped entirely — no probe, no request. |
 | `sources[].label` | gateway name | Shown in the panel, the strip tooltip and the popover. |
 | `hiddenAccounts` | `[]` | `"<sourceId>:<accountId>"` pairs hidden from the panel, the strip total and the popover. |
@@ -109,9 +113,28 @@ returned to the browser — the settings page only learns whether a key is store
 | `workbuddy` | `GET /healthz` → `service: "workbuddy2api"` | `GET /status` |
 | `qoder` | `GET /health` → `service: "qoder-proxy"` | `GET /credits/summary` |
 | `trae` | `GET /health` → `service: "trae2api-hub"` | `GET /credits/summary` |
+| `deepseek` | *(none — the balance call is the probe)* | `GET /user/balance` |
 
 The probe response's `service` field is checked, so a different service squatting on the
 same port is reported as `not-our-service` instead of being read as a healthy gateway.
+
+### Credits and money are not the same unit
+
+The gateways report abstract **credits**; the DeepSeek official API reports **money** in
+`CNY` and `USD`. Relay Hub never adds the two, and never adds one currency to another:
+
+- an account row shows `¥110.00` for money and a bare `500` for credits;
+- the strip reads `882.4 积分 · ¥110.00`;
+- the totals carry `remain` (credits only) and `money: [{ currency, remain }]` separately.
+
+A DeepSeek row also treats `is_available: false` as authoritative: a stale total is still
+reported by the API after the account can no longer call it, so the row shows `exhausted`
+rather than a healthy number. Money has no used/total pair, so that column shows `—`.
+
+The DeepSeek source accepts either `https://api.deepseek.com` or the OpenAI-compatible
+`https://api.deepseek.com/v1` — the trailing `/v1` is stripped, because `/v1/user/balance`
+does not exist. The key is a normal official API key (`sk-...`); the DSH login token is a
+different credential and will not work.
 
 Relay Hub only reads. It never touches `/accounts/credits`, `/panel/api/*` or any endpoint
 that would spend or refresh a gateway's own upstream quota.
@@ -123,7 +146,7 @@ No dependencies, no build step. Both halves are plain ES modules.
 ```bash
 node --check index.js
 node --check client.js
-node _smoke.mjs          # Host half: 39 checks, fully offline (fetch is stubbed)
+node _smoke.mjs          # Host half: 47 checks, fully offline (fetch is stubbed)
 node _client_smoke.mjs   # Client half: renders every surface against a React shim
 ```
 
@@ -149,7 +172,8 @@ _client_smoke.mjs    Client-side render test
 - The Host process polls. Browsers only read the snapshot the Host already has, so several
   open tabs share one set of upstream requests.
 - Balances are what the gateway last recorded. Nothing here refreshes a gateway's own
-  upstream quota.
+  upstream quota. The DeepSeek row is the exception: it is the official API's own live
+  answer, so it is as fresh as the last poll.
 - The plugin registers four slots: `main` + `sidebar.panellist` (the panel and its icon),
   `conversation.composer.dock` (the strip) and `settings.section` (the settings page).
 - API routes live under `/api/relay-hub` and require the `x-relay-hub: 1` request header,

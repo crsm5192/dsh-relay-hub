@@ -76,9 +76,10 @@ window.__ModuleLoader__.load({
         'panel.emptyAll': 'No gateways are enabled. Open Settings → Relay Hub to add one.',
 
         'strip.loading': 'Relay…',
-        'strip.summary': '{credits} credits · {count} accounts',
-        'strip.summaryOne': '{credits} credits · 1 account',
+        'strip.summary': '{totals} · {count} accounts',
+        'strip.summaryOne': '{totals} · 1 account',
         'strip.openHint': 'Click to see every account',
+        'strip.credits': '{credits} credits',
         'strip.unknownSuffix': '+{count}?',
 
         'status.ok': 'ok',
@@ -99,14 +100,16 @@ window.__ModuleLoader__.load({
         'source.disabled': 'Disabled in Settings.',
         'source.wrongService': 'Something else answers on this port.',
         'source.nothing': 'Nothing to show.',
-        'source.creditLine': '{credits} credits · {count} accounts',
-        'source.creditLineUnknown': '{credits} credits · {count} accounts · {unknown} unknown',
+        'source.credits': '{credits} credits',
+        'source.creditLine': '{credits} · {count} accounts',
+        'source.creditLineUnknown': '{credits} · {count} accounts · {unknown} unknown',
 
         'popover.title': 'Relay Hub',
         'popover.close': 'Close',
         'popover.loading': 'Loading…',
         'popover.openPanel': 'Open the panel',
         'popover.total': 'Total',
+        'popover.credits': '{credits} credits',
         'popover.unknownNote': '{count} account(s) have no recorded balance yet.',
         'popover.empty': 'No accounts to show. Check the keys in Settings.',
 
@@ -114,13 +117,14 @@ window.__ModuleLoader__.load({
         'settings.subtitle': 'Accounts and credits from your relay gateways.',
         'settings.gateways': 'Gateways',
         'settings.gatewaysHint':
-          'Only endpoints that answer from the gateway\u2019s own records are read: WorkBuddy /status, Qoder and Trae /credits/summary. Nothing here forces an upstream credit refresh.',
+          'Only endpoints that answer from the gateway\u2019s own records are read: DeepSeek official /user/balance, WorkBuddy /status, Qoder and Trae /credits/summary. Nothing here forces an upstream credit refresh.',
         'settings.address': 'Address',
         'settings.apiKey': 'API key',
         'settings.keyStored': 'a key is stored',
         'settings.noKey': 'no key stored',
         'settings.keyKeepHint': 'leave empty to keep the stored key',
         'settings.keyPasteHint': 'paste the gateway API key',
+        'settings.keyPasteOfficial': 'paste the official API key (sk-...)',
         'settings.enabled': 'Enabled',
         'settings.test': 'Test',
         'settings.testing': 'Testing…',
@@ -152,7 +156,8 @@ window.__ModuleLoader__.load({
         'settings.saved':
           'Saved. The plugin reloads to apply the new addresses; refresh the page if a row stays stale.',
         'settings.savedKeyErrors': 'Saved, but some keys failed: {errors}',
-        'settings.testOk': '{id}: reachable, {count} accounts, {credits} credits.',
+        'settings.testOk': '{id}: reachable, {count} accounts, {credits}.',
+        'settings.testCredits': '{credits} credits',
         'settings.loading': 'Loading…',
 
         'reason.noAddress': 'no address',
@@ -177,9 +182,10 @@ window.__ModuleLoader__.load({
         'panel.emptyAll': '没有启用任何网关。打开「设置 → 反代账号总览」添加。',
 
         'strip.loading': '读取中…',
-        'strip.summary': '{credits} 积分 · {count} 个账号',
-        'strip.summaryOne': '{credits} 积分 · 1 个账号',
+        'strip.summary': '{totals} · {count} 个账号',
+        'strip.summaryOne': '{totals} · 1 个账号',
         'strip.openHint': '点击查看全部账号',
+        'strip.credits': '{credits} 积分',
         'strip.unknownSuffix': '+{count}?',
 
         'status.ok': '正常',
@@ -200,14 +206,16 @@ window.__ModuleLoader__.load({
         'source.disabled': '已在设置里停用。',
         'source.wrongService': '这个端口上应答的不是该网关。',
         'source.nothing': '没有可显示的内容。',
-        'source.creditLine': '{credits} 积分 · {count} 个账号',
-        'source.creditLineUnknown': '{credits} 积分 · {count} 个账号 · {unknown} 个未知',
+        'source.credits': '{credits} 积分',
+        'source.creditLine': '{credits} · {count} 个账号',
+        'source.creditLineUnknown': '{credits} · {count} 个账号 · {unknown} 个未知',
 
         'popover.title': '反代账号总览',
         'popover.close': '关闭',
         'popover.loading': '加载中…',
         'popover.openPanel': '打开面板',
         'popover.total': '合计',
+        'popover.credits': '{credits} 积分',
         'popover.unknownNote': '有 {count} 个账号尚无余额记录。',
         'popover.empty': '没有可显示的账号。请先在设置里检查密钥。',
 
@@ -215,13 +223,14 @@ window.__ModuleLoader__.load({
         'settings.subtitle': '各反代网关的账号与积分。',
         'settings.gateways': '网关',
         'settings.gatewaysHint':
-          '只读取网关自身记录里已有的数据：WorkBuddy /status，Qoder 与 Trae /credits/summary。不会触发任何上游积分刷新。',
+          '只读取网关自身记录里已有的数据：DeepSeek 官方 /user/balance，WorkBuddy /status，Qoder 与 Trae /credits/summary。不会触发任何上游积分刷新。',
         'settings.address': '地址',
         'settings.apiKey': 'API 密钥',
         'settings.keyStored': '已保存密钥',
         'settings.noKey': '未保存密钥',
         'settings.keyKeepHint': '留空则保留已保存的密钥',
         'settings.keyPasteHint': '粘贴网关的 API 密钥',
+        'settings.keyPasteOfficial': '粘贴官方 API Key（sk- 开头）',
         'settings.enabled': '启用',
         'settings.test': '测试',
         'settings.testing': '测试中…',
@@ -251,7 +260,8 @@ window.__ModuleLoader__.load({
         'settings.discard': '放弃修改',
         'settings.saved': '已保存。插件会重载以应用新地址；若某行仍显示旧值请刷新页面。',
         'settings.savedKeyErrors': '已保存，但部分密钥失败：{errors}',
-        'settings.testOk': '{id}：可连通，{count} 个账号，{credits} 积分。',
+        'settings.testOk': '{id}：可连通，{count} 个账号，{credits}。',
+        'settings.testCredits': '{credits} 积分',
         'settings.loading': '加载中…',
 
         'reason.noAddress': '未填写地址',
@@ -637,6 +647,80 @@ window.__ModuleLoader__.load({
       return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1)
     }
 
+    /** Money keeps its currency mark; credits stay a bare count. */
+    const CURRENCY_MARK = { CNY: '¥', USD: '$' }
+
+    function formatMoney(currency, value) {
+      if (value === null || value === undefined) return '—'
+      const rounded = Math.round(value * 100) / 100
+      const amount = Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(2)
+      return `${CURRENCY_MARK[currency] ?? `${currency} `}${amount}`
+    }
+
+    /** One row's balance in its own unit: `¥110` for money, `500` for credits. */
+    function formatBalance(account) {
+      return account.unit === 'money'
+        ? formatMoney(account.currency, account.remain)
+        : formatCredits(account.remain)
+    }
+
+    /**
+     * Fold a set of account rows into totals.
+     *
+     * Credits and money never share a sum: `credits` counts abstract gateway
+     * credits, `money` holds one entry per currency. Adding the two would print a
+     * number that corresponds to nothing.
+     */
+    function totalsOfAccounts(accounts) {
+      let credits = 0
+      let hasCredits = false
+      let unknown = 0
+      const money = new Map()
+      for (const account of accounts) {
+        if (account.remain === null || account.remain === undefined) { unknown += 1; continue }
+        if (account.unit === 'money') {
+          const currency = account.currency ?? 'CNY'
+          money.set(currency, (money.get(currency) ?? 0) + account.remain)
+          continue
+        }
+        credits += account.remain
+        hasCredits = true
+      }
+      return {
+        credits: hasCredits ? Math.round(credits * 10) / 10 : null,
+        money: [...money].map(([currency, value]) => ({ currency, value: Math.round(value * 100) / 100 })),
+        unknown,
+      }
+    }
+
+    /**
+     * Render the `totals` object exactly as the server sends it
+     * (`{ remain, money: [{ currency, remain }] }`). The `/test` reply and any
+     * raw `/overview` payload use that shape, while local folding uses
+     * `totalsOfAccounts`, which names its fields `credits`/`value`.
+     */
+    function describeServerTotals(totals, t, creditsKey) {
+      const credits = totals?.remain ?? null
+      const money = (totals?.money ?? []).map(entry => ({ currency: entry.currency, value: entry.remain }))
+      return describeTotals({ credits, money }, t, creditsKey)
+    }
+
+    /**
+     * `882.4 积分 · ¥110` — the money part is omitted when nothing is money, and
+     * the credits part is omitted when every visible row is money.
+     *
+     * `t` is the translator and `creditsKey` names the message that wraps the
+     * bare credit count, so the fragment follows the active language.
+     */
+    function describeTotals(totals, t, creditsKey) {
+      const parts = []
+      if (totals.credits !== null) {
+        parts.push(t(creditsKey, { credits: formatCredits(totals.credits) }))
+      }
+      for (const entry of totals.money) parts.push(formatMoney(entry.currency, entry.value))
+      return parts.join(' · ')
+    }
+
     // ── one shared snapshot for every surface ────────────────────────────────
     // The panel, the strip and the popover are mounted independently and can be
     // on screen at the same time; a per-component poller would multiply every
@@ -737,12 +821,7 @@ window.__ModuleLoader__.load({
     function visibleAccountsOf(source, hiddenAccounts) {
       const hidden = new Set(hiddenAccounts ?? [])
       const accounts = (source.accounts ?? []).filter(account => !hidden.has(`${source.id}:${account.id}`))
-      const totals = accounts.reduce((acc, account) => {
-        if (account.remain === null || account.remain === undefined) acc.unknown += 1
-        else acc.remain += account.remain
-        return acc
-      }, { remain: 0, unknown: 0 })
-      return { accounts, totals: { remain: Math.round(totals.remain * 10) / 10, unknown: totals.unknown } }
+      return { accounts, totals: totalsOfAccounts(accounts) }
     }
 
     // ── the panel: full page in the main column ──────────────────────────────
@@ -753,15 +832,7 @@ window.__ModuleLoader__.load({
 
       const hidden = data?.config?.hiddenAccounts ?? []
       const rows = useMemo(() => visibleRows(data?.sources, hidden), [data, hidden])
-      const totalRemain = useMemo(() => {
-        let sum = 0
-        let unknown = 0
-        for (const row of rows) {
-          if (row.remain === null) unknown += 1
-          else sum += row.remain
-        }
-        return { sum: Math.round(sum * 10) / 10, unknown }
-      }, [rows])
+      const totalRemain = useMemo(() => totalsOfAccounts(rows), [rows])
 
       const refresh = useCallback(async () => {
         setBusy(true)
@@ -772,11 +843,12 @@ window.__ModuleLoader__.load({
         }
       }, [reload])
 
+      const totalsText = describeTotals(totalRemain, t, 'panel.summaryCredits')
       const summary = data === null
         ? ''
         : [
             t('panel.summary', { count: rows.length }),
-            t('panel.summaryCredits', { credits: formatCredits(totalRemain.sum) }),
+            totalsText === '' ? null : totalsText,
             totalRemain.unknown > 0 ? t('panel.summaryUnknown', { count: totalRemain.unknown }) : null,
           ].filter(Boolean).join(' · ')
 
@@ -826,13 +898,16 @@ window.__ModuleLoader__.load({
 
       const headline = accounts.length === 0
         ? ''
-        : totals.unknown > 0
-          ? t('source.creditLineUnknown', {
-              credits: formatCredits(totals.remain),
-              count: accounts.length,
-              unknown: totals.unknown,
-            })
-          : t('source.creditLine', { credits: formatCredits(totals.remain), count: accounts.length })
+        : (() => {
+            const text = describeTotals(totals, t, 'source.credits')
+            return totals.unknown > 0
+              ? t('source.creditLineUnknown', {
+                  credits: text === '' ? '—' : text,
+                  count: accounts.length,
+                  unknown: totals.unknown,
+                })
+              : text
+          })()
 
       return h('section', { style: { ...S.surface, ...S.sourceCard } },
         h('div', { style: S.sourceHead },
@@ -853,10 +928,14 @@ window.__ModuleLoader__.load({
 
     function AccountRow({ account, source, t }) {
       const color = STATE_COLOR[account.state] ?? STATE_COLOR.unknown
+      const isMoney = account.unit === 'money'
       const usage = account.remain !== null && account.size !== null && account.size > 0
         ? `${formatCredits(account.used ?? 0)} / ${formatCredits(account.size)}`
         : account.used !== null ? formatCredits(account.used) : '—'
       const note = account.note ?? (account.state !== 'ok' ? t(`status.${account.state}`) : '')
+      // A money row already names its currency in the amount (`¥110`), so the
+      // realm column would only repeat it. Credits still show cn/INTL there.
+      const realm = isMoney ? '—' : REALM_LABEL[account.realm] ?? account.realm ?? '—'
       return h('div', { style: S.row },
         h('span', { style: { display: 'inline-flex', alignItems: 'center', gap: '7px', minWidth: 0 } },
           h('span', { style: S.dot(color) }),
@@ -865,8 +944,8 @@ window.__ModuleLoader__.load({
             title: account.name,
           }, account.name),
         ),
-        h('span', { style: S.muted }, REALM_LABEL[account.realm] ?? account.realm ?? '—'),
-        h('span', { style: S.num }, formatCredits(account.remain)),
+        h('span', { style: S.muted }, realm),
+        h('span', { style: S.num }, formatBalance(account)),
         h('span', { style: S.num, color: 'var(--dsw-alias-label-secondary)' }, usage),
         h('span', { style: S.muted }, note),
       )
@@ -941,26 +1020,39 @@ window.__ModuleLoader__.load({
 
       // Fold every pool into one line. The strip is a summary, not a table: at the
       // composer's width a per-gateway breakdown would either wrap or scroll, and
-      // the popover already carries the per-account detail.
+      // the popover already carries the per-account detail. Credits and money are
+      // summed separately — see totalsOfAccounts.
       const summary = groups.reduce((acc, source) => {
         const { accounts, totals } = visibleAccountsOf(source, hiddenAccounts)
-        acc.remain += totals.remain
+        if (totals.credits !== null) {
+          acc.credits += totals.credits
+          acc.hasCredits = true
+        }
+        for (const entry of totals.money) {
+          acc.money.set(entry.currency, (acc.money.get(entry.currency) ?? 0) + entry.value)
+        }
         acc.unknown += totals.unknown
         acc.accounts += accounts.length
         if ((SEVERITY[source.status] ?? 0) > (SEVERITY[acc.worst] ?? 0)) acc.worst = source.status
         return acc
-      }, { remain: 0, unknown: 0, accounts: 0, worst: 'ok' })
+      }, { credits: 0, hasCredits: false, money: new Map(), unknown: 0, accounts: 0, worst: 'ok' })
 
       const color = SOURCE_COLOR[summary.worst] ?? 'var(--dsw-alias-state-idle-primary)'
       // A colour alone is not enough: when one pool is broken the pill must say so,
       // otherwise "500 credits" reads as a healthy total.
       const suffix = summary.worst === 'ok' ? '' : ` · ${t(`status.${summary.worst}`)}`
-      const credits = formatCredits(Math.round(summary.remain * 10) / 10)
+      const totalsText = describeTotals(
+        { credits: summary.hasCredits ? Math.round(summary.credits * 10) / 10 : null,
+          money: [...summary.money].map(([currency, value]) => ({ currency, value: Math.round(value * 100) / 100 })) },
+        t,
+        'strip.credits',
+      )
+      const totals = totalsText
         + (summary.unknown > 0 ? t('strip.unknownSuffix', { count: summary.unknown }) : '')
       const label = summary.accounts === 0
         ? t(`status.${summary.worst}`)
         : t(summary.accounts === 1 ? 'strip.summaryOne' : 'strip.summary', {
-            credits,
+            totals,
             count: summary.accounts,
           }) + suffix
 
@@ -1009,11 +1101,7 @@ window.__ModuleLoader__.load({
       }
 
       const rows = visibleRows(sources, hiddenAccounts)
-      const total = rows.reduce((acc, row) => {
-        if (row.remain === null || row.remain === undefined) acc.unknown += 1
-        else acc.remain += row.remain
-        return acc
-      }, { remain: 0, unknown: 0 })
+      const total = totalsOfAccounts(rows)
 
       return h('div', null,
         h('div', { style: S.popoverLayer, onClick: onClose, 'aria-hidden': 'true' }),
@@ -1029,6 +1117,7 @@ window.__ModuleLoader__.load({
                 const { accounts, totals } = visibleAccountsOf(source, hiddenAccounts)
                 if (accounts.length === 0) return null
                 const color = SOURCE_COLOR[source.status] ?? 'var(--dsw-alias-state-idle-primary)'
+                const line = describeTotals(totals, t, 'source.credits')
                 return h('div', { key: source.id, style: S.popoverGroup },
                   h('div', { style: S.popoverGroupHead },
                     h('span', { style: S.dot(color) }),
@@ -1036,14 +1125,11 @@ window.__ModuleLoader__.load({
                     h('span', { style: { ...S.muted, marginLeft: 'auto', fontSize: '11px' } },
                       totals.unknown > 0
                         ? t('source.creditLineUnknown', {
-                            credits: formatCredits(totals.remain),
+                            credits: line === '' ? '—' : line,
                             count: accounts.length,
                             unknown: totals.unknown,
                           })
-                        : t('source.creditLine', {
-                            credits: formatCredits(totals.remain),
-                            count: accounts.length,
-                          })),
+                        : line),
                   ),
                   h('div', { style: S.popoverGroupRows },
                     accounts.map(account => h(AccountRow, { key: account.id, account, source, t })),
@@ -1054,7 +1140,7 @@ window.__ModuleLoader__.load({
           rows.length === 0 ? null : h('div', { style: S.popoverFoot },
             h('span', { style: S.muted }, t('popover.total')),
             h('span', { style: { ...S.num, fontSize: '13px', fontWeight: 600 } },
-              formatCredits(Math.round(total.remain * 10) / 10)),
+              describeTotals(total, t, 'popover.credits')),
             total.unknown > 0
               ? h('span', { style: S.muted }, t('popover.unknownNote', { count: total.unknown }))
               : null,
@@ -1148,7 +1234,7 @@ window.__ModuleLoader__.load({
               ? t('settings.testOk', {
                   id,
                   count: result.accounts,
-                  credits: formatCredits(result.totals?.remain ?? null),
+                  credits: describeServerTotals(result.totals, t, 'settings.testCredits'),
                 })
               : `${id}: ${result.reason}${result.detail ? ` (${result.detail})` : ''}`,
           })
@@ -1173,6 +1259,8 @@ window.__ModuleLoader__.load({
                 sourceLabel: source.label,
                 name: account.name,
                 remain: account.remain,
+                unit: account.unit,
+                currency: account.currency,
               })
             }
           }
@@ -1223,7 +1311,8 @@ window.__ModuleLoader__.load({
                 type: 'text',
                 spellCheck: false,
                 value: drafts[source.id]?.baseUrl ?? '',
-                placeholder: 'http://host:port',
+                // A relay gateway is a local HTTP box; the official API is HTTPS.
+                placeholder: source.kind === 'deepseek' ? 'https://api.deepseek.com' : 'http://host:port',
                 onChange: event => patchDraft(source.id, { baseUrl: event.target.value }),
               }),
             ),
@@ -1239,7 +1328,10 @@ window.__ModuleLoader__.load({
                   type: 'password',
                   autoComplete: 'off',
                   value: drafts[source.id]?.key ?? '',
-                  placeholder: source.keyConfigured ? t('settings.keyKeepHint') : t('settings.keyPasteHint'),
+                  // The official API key is an `sk-...` string, not a gateway token; say so.
+                  placeholder: source.keyConfigured
+                    ? t('settings.keyKeepHint')
+                    : t(source.kind === 'deepseek' ? 'settings.keyPasteOfficial' : 'settings.keyPasteHint'),
                   onChange: event => patchDraft(source.id, { key: event.target.value }),
                 }),
                 h('button', {
@@ -1324,7 +1416,7 @@ window.__ModuleLoader__.load({
                     : [...new Set([...current, entry.key])]),
               }),
               h('span', null, `${entry.sourceLabel} · ${entry.name}`),
-              h('span', { style: { ...S.muted, marginLeft: 'auto' } }, formatCredits(entry.remain)),
+              h('span', { style: { ...S.muted, marginLeft: 'auto' } }, formatBalance(entry)),
             )),
           ),
         ),

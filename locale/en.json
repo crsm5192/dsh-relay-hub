@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Relay Hub",
-    "description": "Shows the accounts and remaining credits of several relay gateways in one panel, a clickable strip under the composer that opens an account popover, and a settings page for their addresses, API keys and language.",
+    "description": "One panel for the accounts and remaining credits of several relay gateways, plus the DeepSeek official account balance per currency. A clickable strip under the composer opens a per-pool account popover; the settings page holds addresses, API keys and the interface language.",
     "detail": "docs/DETAIL.md"
   }
 }

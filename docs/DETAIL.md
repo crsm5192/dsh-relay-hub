@@ -1,13 +1,14 @@
 # Relay Hub
 
-Shows the accounts and remaining credits of several relay (reverse-proxy) gateways in one place.
+Shows the accounts and remaining credits of several relay (reverse-proxy) gateways in one
+place, plus the balance of your own DeepSeek official account.
 
 ## What it adds
 
 | Surface | Where | What it shows |
 |---|---|---|
 | Panel | Sidebar icon → main column | Every account of every enabled gateway: name, realm, remaining credits, used/total, and the account's state. |
-| Strip | Directly under the message box | One right-aligned pill folding every gateway together: a state dot, total remaining credits, and how many accounts are visible. Clicking it opens the [account popover](#account-popover). |
+| Strip | Directly under the message box | One right-aligned pill folding every gateway together: a state dot, total remaining credits, total money per currency, and how many accounts are visible. Clicking it opens the [account popover](#account-popover). |
 | Settings page | Settings → Relay Hub | Each gateway's address and API key, an enable switch, the refresh interval, the interface language, whether the strip appears, and which accounts to hide. |
 
 ## Account popover
@@ -61,6 +62,12 @@ upstream credit refresh:
 | WorkBuddy (`workbuddy2api`) | `GET /healthz` | `GET /status` |
 | Qoder (`qoder-proxy`) | `GET /health` | `GET /credits/summary` |
 | Trae (`trae2api-hub`) | `GET /health` | `GET /credits/summary` |
+| DeepSeek official | *(none — the balance call doubles as the probe)* | `GET /user/balance` |
+
+Credits and money are kept apart everywhere: gateway credits are an abstract count, the
+official balance is money in `CNY` or `USD`. An account row prints `¥110.00` for money and
+a bare `500` for credits, and the totals carry credits and one figure per currency
+separately rather than summing them into a number that means nothing.
 
 The probe also checks the `service` field each gateway reports, so a different
 program answering on the same port is reported as **not-our-service** instead of
