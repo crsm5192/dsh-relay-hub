@@ -279,6 +279,7 @@ function accountsFromWorkbuddyStatus(payload, threshold) {
  */
 function totalsOf(accounts) {
   let remain = 0
+  let creditKnown = 0
   let known = 0
   let unknown = 0
   const money = new Map()
@@ -294,10 +295,13 @@ function totalsOf(accounts) {
       continue
     }
     remain += account.remain
+    creditKnown += 1
     known += 1
   }
   return {
-    remain: remain === 0 && money.size > 0 ? null : Math.round(remain * 100) / 100,
+    // `null` means "no credit balance was recorded", which is not the same as 0:
+    // a source with only money rows, or none at all, must not read as "0 credits".
+    remain: creditKnown === 0 ? null : Math.round(remain * 100) / 100,
     known,
     unknown,
     accounts: accounts.length,

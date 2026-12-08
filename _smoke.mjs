@@ -255,6 +255,12 @@ check('deepseek reports a missing key without probing',
   byId.deepseek.status === 'unauthorized' && byId.deepseek.error === 'no API key configured',
   `${byId.deepseek.status} / ${byId.deepseek.error}`)
 
+// A source with no recorded accounts must report `remain: null`, not 0: the panel
+// reads that as "nothing to sum" instead of "zero credits left".
+check('an empty source reports no credit total, not zero',
+  byId.deepseek.totals.remain === null && byId.deepseek.totals.money.length === 0,
+  JSON.stringify(byId.deepseek.totals))
+
 // ── save a key through the config write, then re-read ───────────────────────
 const write = await call('/api/relay-hub/config', {
   method: 'POST',
