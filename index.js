@@ -472,6 +472,7 @@ class RelayHub {
       kind: source.kind,
       label: source.label,
       baseUrl: source.baseUrl,
+      enabled: true,
     }
 
     const probe = await this.probe(source)
@@ -519,6 +520,7 @@ class RelayHub {
         kind: source.kind,
         label: source.label,
         baseUrl: source.baseUrl,
+        enabled: source.enabled,
         status: source.enabled ? 'error' : 'disabled',
         error: source.enabled ? 'no address configured' : null,
         accounts: [],

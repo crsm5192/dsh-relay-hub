@@ -74,6 +74,12 @@ window.__ModuleLoader__.load({
         'panel.summaryUnknown': '{count} unknown',
         'panel.hint': 'Hide or show accounts in Settings → Relay Hub.',
         'panel.emptyAll': 'No gateways are enabled. Open Settings → Relay Hub to add one.',
+        'panel.off': 'Turn off',
+        'panel.on': 'Turn on',
+        'panel.offSection': 'Turned off',
+        'panel.offHint': 'A gateway that is turned off is neither polled nor counted. Turn it back on to resume.',
+        'panel.offEmpty': 'Every gateway is turned off.',
+        'panel.toggleFailed': 'Could not change this gateway: {reason}',
 
         'strip.loading': 'Relay…',
         'strip.summary': '{totals} · {count} accounts',
@@ -180,6 +186,12 @@ window.__ModuleLoader__.load({
         'panel.summaryUnknown': '{count} 个未知',
         'panel.hint': '在「设置 → 反代账号总览」里选择显示哪些账号。',
         'panel.emptyAll': '没有启用任何网关。打开「设置 → 反代账号总览」添加。',
+        'panel.off': '停用',
+        'panel.on': '启用',
+        'panel.offSection': '已停用',
+        'panel.offHint': '停用后不再查询该网关，也不计入合计与常驻条。',
+        'panel.offEmpty': '所有网关都已停用。',
+        'panel.toggleFailed': '切换这个网关失败：{reason}',
 
         'strip.loading': '读取中…',
         'strip.summary': '{totals} · {count} 个账号',
@@ -431,6 +443,28 @@ window.__ModuleLoader__.load({
         marginBottom: '10px',
       },
       sourceName: { fontSize: '13px', fontWeight: 600 },
+      // The turned-off box is a footnote, not a card: no dot, no columns, one row
+      // per gateway with a single button, so several off pools cost one screen band.
+      offBox: {
+        background: 'transparent',
+        borderStyle: 'dashed',
+      },
+      offHead: {
+        display: 'flex',
+        alignItems: 'baseline',
+        gap: '10px',
+        flexWrap: 'wrap',
+        marginBottom: '2px',
+      },
+      offRow: {
+        display: 'flex',
+        alignItems: 'center',
+        gap: '8px',
+        padding: '7px 0',
+        borderTop: '1px solid var(--dsw-alias-border-l1)',
+        fontSize: '12px',
+      },
+      offName: { fontSize: '12px', fontWeight: 600 },
       dot: (color) => ({
         width: '7px',
         height: '7px',
@@ -829,6 +863,9 @@ window.__ModuleLoader__.load({
       const { loading, data, error, reload } = useOverview(true)
       const { t } = useTranslate()
       const [busy, setBusy] = useState(false)
+      // Which gateway is mid-toggle, so only its own control goes disabled.
+      const [busyId, setBusyId] = useState(null)
+      const [toggleError, setToggleError] = useState(null)
 
       const hidden = data?.config?.hiddenAccounts ?? []
       const rows = useMemo(() => visibleRows(data?.sources, hidden), [data, hidden])
@@ -843,6 +880,27 @@ window.__ModuleLoader__.load({
         }
       }, [reload])
 
+      /**
+       * Turn one gateway on or off without leaving the panel.
+       *
+       * Only `{id, enabled}` is posted: the Host keeps every field the request
+       * omits, so the address and the stored key survive. The reload afterwards is
+       * what makes the change visible, because the Host stops polling a gateway the
+       * moment it is turned off.
+       */
+      const toggleSource = useCallback(async (id, enabled) => {
+        setBusyId(id)
+        setToggleError(null)
+        try {
+          await request('/config', { method: 'POST', body: { sources: [{ id, enabled }] } })
+          await reload(true)
+        } catch (error) {
+          setToggleError(t('panel.toggleFailed', { reason: String(error?.message ?? error) }))
+        } finally {
+          setBusyId(null)
+        }
+      }, [reload, t])
+
       const totalsText = describeTotals(totalRemain, t, 'panel.summaryCredits')
       const summary = data === null
         ? ''
@@ -851,6 +909,14 @@ window.__ModuleLoader__.load({
             totalsText === '' ? null : totalsText,
             totalRemain.unknown > 0 ? t('panel.summaryUnknown', { count: totalRemain.unknown }) : null,
           ].filter(Boolean).join(' · ')
+
+      // Split the snapshot so a gateway that is turned off costs one compact row
+      // instead of a full card. `enabled` is the Host's own field; falling back to
+      // the status keeps this working against a Host that predates it.
+      const allSources = data?.sources ?? []
+      const isOff = source => source.enabled === false || source.status === 'disabled'
+      const active = allSources.filter(source => !isOff(source))
+      const switchedOff = allSources.filter(isOff)
 
       return h('div', { style: S.page },
         h('div', { style: S.header },
@@ -870,22 +936,46 @@ window.__ModuleLoader__.load({
         ),
 
         error !== null ? h('div', { style: S.notice('error') }, error) : null,
+        toggleError !== null ? h('div', { style: S.notice('error') }, toggleError) : null,
         loading && data === null ? h('div', { style: S.muted }, t('panel.loading')) : null,
 
-        (data?.sources ?? []).map(source => h(SourceCard, {
+        active.map(source => h(SourceCard, {
           key: source.id,
           source,
           hidden,
           t,
+          busy: busyId === source.id,
+          onToggle: () => toggleSource(source.id, false),
         })),
 
-        data !== null && (data.sources ?? []).length === 0
+        data !== null && allSources.length === 0
           ? h('div', { style: S.muted }, t('panel.emptyAll'))
           : null,
+        data !== null && allSources.length > 0 && active.length === 0
+          ? h('div', { style: S.muted }, t('panel.offEmpty'))
+          : null,
+
+        switchedOff.length === 0 ? null : h('section', { style: { ...S.surface, ...S.sourceCard, ...S.offBox } },
+          h('div', { style: S.offHead },
+            h('span', { style: S.sourceName }, t('panel.offSection')),
+            h('span', { style: { ...S.muted, marginLeft: 'auto' } }, t('panel.offHint')),
+          ),
+          switchedOff.map(source => h('div', { key: source.id, style: S.offRow },
+            h('span', { style: S.dot('var(--dsw-alias-state-idle-primary)') }),
+            h('span', { style: S.offName }, source.label),
+            h('span', { style: S.muted }, source.baseUrl),
+            h('button', {
+              type: 'button',
+              style: { ...S.button(busyId === source.id, false), marginLeft: 'auto' },
+              disabled: busyId === source.id,
+              onClick: () => toggleSource(source.id, true),
+            }, t('panel.on')),
+          )),
+        ),
       )
     }
 
-    function SourceCard({ source, hidden, t }) {
+    function SourceCard({ source, hidden, t, busy, onToggle }) {
       const color = SOURCE_COLOR[source.status] ?? 'var(--dsw-alias-state-idle-primary)'
       const { accounts, totals } = visibleAccountsOf(source, hidden)
 
@@ -916,6 +1006,15 @@ window.__ModuleLoader__.load({
           h('span', { style: S.badge(color) }, t(`status.${source.status}`)),
           h('span', { style: S.muted }, source.baseUrl),
           h('span', { style: { ...S.muted, marginLeft: 'auto' } }, headline),
+          typeof onToggle === 'function'
+            ? h('button', {
+                type: 'button',
+                style: S.button(busy, false),
+                disabled: busy === true,
+                title: t('panel.off'),
+                onClick: onToggle,
+              }, t('panel.off'))
+            : null,
         ),
         source.error !== null && source.error !== undefined
           ? h('div', { style: S.muted }, source.error)

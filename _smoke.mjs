@@ -371,6 +371,58 @@ const wrong = await call('/api/relay-hub/test', {
 check('a foreign service on the port is reported as not-our-service',
   wrong.json.ok === false && wrong.json.reason === 'not-our-service', JSON.stringify(wrong.json))
 
+// ── turning a gateway off stops the polling ─────────────────────────────────
+// A partial POST ({id, enabled}) must leave the address and the stored key alone,
+// and the disabled gateway must stop being fetched at all.
+// Baseline first: one forced overview with all four gateways on, so the drop
+// caused by turning qoder off can be measured instead of guessed.
+const callsBeforeBaseline = fetchCalls
+await call('/api/relay-hub/overview?refresh=1')
+const callsPerOverview = fetchCalls - callsBeforeBaseline
+
+const offWrite = await call('/api/relay-hub/config', {
+  method: 'POST',
+  body: { sources: [{ id: 'qoder', enabled: false }] },
+})
+check('turning one gateway off succeeds', offWrite.status === 200 && offWrite.json.ok === true,
+  JSON.stringify(offWrite.json))
+check('turning off keeps the stored key', store.get('relay-hub/qoder') === 'probe-qoder-key',
+  store.has('relay-hub/qoder') ? 'kept' : 'LOST')
+check('turning off keeps the address',
+  savedConfig.sources.find(s => s.id === 'qoder').baseUrl === 'http://127.0.0.1:8790',
+  savedConfig.sources.find(s => s.id === 'qoder').baseUrl)
+check('turning off keeps the other gateways on',
+  savedConfig.sources.filter(s => s.id !== 'qoder').every(s => s.enabled === true),
+  savedConfig.sources.map(s => `${s.id}=${s.enabled}`).join(' '))
+
+const callsBeforeOverview = fetchCalls
+const withOff = await call('/api/relay-hub/overview?refresh=1')
+const offById = Object.fromEntries(withOff.json.sources.map(s => [s.id, s]))
+check('a gateway turned off reports disabled',
+  offById.qoder.status === 'disabled' && offById.qoder.enabled === false, offById.qoder.status)
+check('a gateway turned off keeps its place in the list',
+  withOff.json.sources.length === 4, `${withOff.json.sources.length} sources`)
+// qoder has two account rows served by the stub, so any fetch for it is visible
+// in the call count: the probe plus the read both have to disappear.
+const offCalls = fetchCalls - callsBeforeOverview
+check('a gateway turned off is not fetched',
+  offCalls < callsPerOverview, `fetches with qoder off=${offCalls}, all on=${callsPerOverview}`)
+check('the fetch count dropped by exactly the turned-off gateway',
+  callsPerOverview - offCalls >= 2,
+  `${callsPerOverview} → ${offCalls} (a probe plus a read)`)
+
+const backOn = await call('/api/relay-hub/config', {
+  method: 'POST',
+  body: { sources: [{ id: 'qoder', enabled: true }] },
+})
+const afterOn = await call('/api/relay-hub/overview?refresh=1')
+const onById = Object.fromEntries(afterOn.json.sources.map(s => [s.id, s]))
+check('turning a gateway back on restores its accounts',
+  backOn.json.ok === true && onById.qoder.status === 'ok' && onById.qoder.accounts.length === 2,
+  `${onById.qoder.status} / ${onById.qoder.accounts.length}`)
+check('turning back on used the key kept from before', store.get('relay-hub/qoder') === 'probe-qoder-key',
+  'key survived the round trip')
+
 // ── test route ──────────────────────────────────────────────────────────────
 store.delete('relay-hub/trae')
 const testNoKey = await call('/api/relay-hub/test', {

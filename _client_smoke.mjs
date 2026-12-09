@@ -628,5 +628,101 @@ await scenario('language/settings-switch', POPULATED, async ({ byName, settle })
     select !== null && select.props.children.length === 3, '')
 })
 
+// ── turning a gateway off from the panel ─────────────────────────────────────
+// One enabled pool, one turned off: the off one must cost a folded row, not a card,
+// and clicking its button must post {id, enabled} and nothing else.
+const ONE_OFF = snapshot([
+  src('workbuddy', 'WorkBuddy', 'ok', [account({ id: 'a1', name: 'keepering', remain: 100 })]),
+  src('qoder', 'Qoder', 'disabled', [], { enabled: false }),
+])
+
+await scenario('panel/one-off', ONE_OFF, async ({ byName, settle }) => {
+  const tree = await settle(byName.main.Component, {})
+  auditTree('panel/one-off', tree)
+  const text = textOf(tree)
+  check('a turned-off gateway still appears once', text.includes('Qoder'), text.slice(0, 120))
+  check('a turned-off gateway sits under the off heading',
+    text.includes('Turned off'), text.slice(0, 160))
+  check('an enabled gateway is unaffected', text.includes('keepering') && text.includes('100'), text.slice(0, 120))
+  // The summary must count only what is on: one account, not two.
+  check('the summary counts only enabled gateways',
+    text.includes('1 accounts visible'), text.slice(0, 70))
+  check('turning off does not remove the panel hint', text.includes('Hide or show accounts'), '')
+
+  // The off row offers a way back; the enabled card offers a way out.
+  const buttons = []
+  walk(expand(tree), node => {
+    if (node && typeof node === 'object' && node.type === 'button') buttons.push(node)
+  })
+  const labels = buttons.map(button => textOf(button)).filter(Boolean)
+  check('the off row offers a button to turn it back on', labels.includes('Turn on'), labels.join(' | '))
+  check('the enabled card offers a button to turn it off', labels.includes('Turn off'), labels.join(' | '))
+})
+
+// Clicking "Turn off" must post a minimal body: only the id and the flag, so the
+// Host keeps the address and the key it already has.
+await scenario('panel/toggle-posts', ONE_OFF, async ({ byName, settle }) => {
+  const tree = await settle(byName.main.Component, {})
+  let turnOff = null
+  walk(expand(tree), node => {
+    if (turnOff === null && node && typeof node === 'object' && node.type === 'button'
+      && textOf(node) === 'Turn off') turnOff = node
+  })
+  check('a control to turn a gateway off exists', turnOff !== null, '')
+
+  const calls = []
+  const previous = globalThis.fetch
+  globalThis.fetch = async (url, options) => {
+    calls.push({ url: String(url), method: options?.method, body: options?.body })
+    return {
+      ok: true,
+      status: 200,
+      json: async () => (String(url).includes('/config')
+        ? { ok: true, keyErrors: [] }
+        : ONE_OFF),
+    }
+  }
+  try {
+    if (turnOff !== null) await turnOff.props.onClick()
+  } finally {
+    globalThis.fetch = previous
+  }
+
+  const write = calls.find(call => call.method === 'POST' && call.url.includes('/config'))
+  check('turning off posts to the config route', write !== undefined,
+    calls.map(c => `${c.method ?? 'GET'} ${c.url}`).join(', '))
+  const body = write === undefined ? null : JSON.parse(write.body)
+  check('the post carries only the id and the flag',
+    body !== null && JSON.stringify(Object.keys(body.sources[0]).sort()) === '["enabled","id"]',
+    JSON.stringify(body))
+  check('the post turns the right gateway off',
+    body !== null && body.sources[0].id === 'workbuddy' && body.sources[0].enabled === false,
+    JSON.stringify(body?.sources?.[0] ?? null))
+})
+
+// With every gateway off the panel must say so instead of rendering nothing.
+const ALL_OFF = snapshot([
+  src('workbuddy', 'WorkBuddy', 'disabled', [], { enabled: false }),
+  src('qoder', 'Qoder', 'disabled', [], { enabled: false }),
+])
+
+await scenario('panel/all-off', ALL_OFF, async ({ byName, settle }) => {
+  const tree = await settle(byName.main.Component, {})
+  const text = textOf(tree)
+  check('the panel explains that everything is off', text.includes('Every gateway is turned off'), text.slice(0, 120))
+  check('the panel still lists the off gateways',
+    text.includes('WorkBuddy') && text.includes('Qoder'), text.slice(0, 120))
+})
+
+// The composer strip must ignore a turned-off gateway entirely: no account count,
+// no credits, no severity contribution.
+await scenario('strip/ignores-off', ONE_OFF, async ({ byName, settle }) => {
+  const text = textOf(await settle(byName['conversation.composer.dock'].Component, {}))
+  check('the strip counts only enabled gateways', text.includes('1 account'), text.slice(0, 80))
+  check('the strip does not report the off gateway as a fault',
+    !text.includes('disabled') && !text.includes('key rejected'), text.slice(0, 80))
+})
+
+// ── test route ──────────────────────────────────────────────────────────────
 console.log(failures === 0 ? '\nall client checks passed' : `\n${failures} client check(s) failed`)
 process.exit(failures === 0 ? 0 : 1)

@@ -7,9 +7,32 @@ place, plus the balance of your own DeepSeek official account.
 
 | Surface | Where | What it shows |
 |---|---|---|
-| Panel | Sidebar icon → main column | Every account of every enabled gateway: name, realm, remaining credits, used/total, and the account's state. |
+| Panel | Sidebar icon → main column | Every account of every enabled gateway: name, realm, remaining credits, used/total, and the account's state. Each card has a `Turn off` button; turned-off gateways collapse into one compact band at the bottom with a `Turn on` button. |
 | Strip | Directly under the message box | One right-aligned pill folding every gateway together: a state dot, total remaining credits, total money per currency, and how many accounts are visible. Clicking it opens the [account popover](#account-popover). |
 | Settings page | Settings → Relay Hub | Each gateway's address and API key, an enable switch, the refresh interval, the interface language, whether the strip appears, and which accounts to hide. |
+
+## Turning a gateway off
+
+`sources[].enabled` is the single switch behind three behaviours at once: the gateway
+stops being probed, it stops being read, and it stops counting towards the strip and the
+panel summary. That one field covers both "hide a relay pool" and "stop reading the
+DeepSeek balance" — the official balance is just another source.
+
+The panel exposes it directly, because a switch buried in the settings page is not
+where you notice a pool is noisy. Each enabled card carries `Turn off`; the turned-off
+gateways fold into a dashed band at the bottom of the page, one row each, with
+`Turn on`. The band is deliberately not a card: several off pools cost one screen
+line each instead of one card each.
+
+The toggle posts only `{ id, enabled }`. The Host merges a partial request over the
+stored config, so the address and the credential-store key survive untouched — turning
+a gateway off and on again must not cost you its API key. No plugin reload is needed:
+`currentConfig()` re-reads the Loader entry on every request, so the next poll already
+sees the new value.
+
+A turned-off gateway keeps its place in the source list and is reported with
+`status: "disabled"`, so the panel and the strip can distinguish "you switched this
+off" from "this gateway broke".
 
 ## Account popover
 

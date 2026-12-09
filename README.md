@@ -22,7 +22,7 @@ and the official API happen to use.
 
 | Surface | Where | What it shows |
 |---|---|---|
-| **Panel** | Sidebar icon → main column | Every account of every enabled gateway: name, realm, remaining credits, used/total, and the account's state. |
+| **Panel** | Sidebar icon → main column | Every account of every enabled gateway: name, realm, remaining credits, used/total, and the account's state. Each card carries a `Turn off` button; turned-off gateways fold into one compact strip at the bottom with a `Turn on` button, so switching a pool out of the way is one click and does not need the settings page. |
 | **Strip** | Right-aligned pill under the composer | Total credits, total money per currency, and account count. One dot reports the *worst* state across gateways, so a single dead pool is never hidden by a healthy one. Click it to open the [account popover](#account-popover). |
 | **Settings page** | Settings → Relay Hub | Each gateway's address and API key, an enable switch, the refresh interval, the interface language, whether the strip appears, and which accounts to hide. |
 
@@ -94,7 +94,7 @@ profile; clear them in the settings page first if you want them gone.
 | Field | Default | Notes |
 |---|---|---|
 | `sources[].baseUrl` | `http://127.0.0.1:7863` / `:8790` / `:8791` / `https://api.deepseek.com` | Any HTTP(S) base URL. Trailing slashes are trimmed. |
-| `sources[].enabled` | `true` | A disabled gateway is skipped entirely — no probe, no request. |
+| `sources[].enabled` | `true` | A disabled gateway is skipped entirely — no probe, no request, and it stops counting towards the strip total. Toggle it from the panel (`Turn off` / `Turn on`) or in the settings page. |
 | `sources[].label` | gateway name | Shown in the panel, the strip tooltip and the popover. |
 | `hiddenAccounts` | `[]` | `"<sourceId>:<accountId>"` pairs hidden from the panel, the strip total and the popover. |
 | `showInComposerDock` | `true` | Set `false` to remove the strip but keep the panel. |
